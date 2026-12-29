@@ -1,101 +1,27 @@
-# taf-abricate
+# ABRicate
 
-`taf-abricate` packages ABRicate `1.4.0`, a command-line tool for screening
-assembled contigs against antimicrobial resistance, virulence, plasmid, metal
-resistance, and related gene databases using BLAST.
+ABRicate summarizes database matches for assembled sequences in tabular reports.
 
-This app provides the ABRicate runtime, its helper downloader, BLAST+, any2fasta,
-the required Perl modules, and the ABRicate bundled database snapshot from the
-packaged upstream release.
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-## Package Identity
+**TAFFISH Tool** · `abricate` · `1.4.0-r1` · [Upstream](https://github.com/tseemann/abricate) · [TAFFISH Hub](https://taffish.github.io/en/apps/abricate/1.4.0-r1/)
 
-- name: `abricate`
-- command: `taf-abricate`
-- TAFFISH version: `1.4.0-r1`
-- kind: `tool`
-- container: `ghcr.io/taffish/abricate:1.4.0-r1`
-- native platforms: `linux/amd64`, `linux/arm64`
-- upstream: ABRicate `1.4.0`
-- upstream source: <https://github.com/tseemann/abricate>
-- upstream release: <https://github.com/tseemann/abricate/releases/tag/v1.4.0>
-- runtime install source: `bioconda::abricate=1.4.0`
-- BLAST runtime: `bioconda::blast=2.16.0`
-- upstream license: `GPL-2.0-only`
-
-BLAST is pinned to `2.16.0` because the newer Bioconda `blast=2.17.0` package
-is not currently published for `linux-aarch64`; ABRicate requires BLAST+ 2.7 or
-newer, so 2.16.0 keeps both native TAFFISH platforms available while satisfying
-the upstream runtime requirement.
+**[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
 ## Installation
 
-```sh
-taf install abricate
-```
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
 
-Then run:
+Container platforms: `linux/amd64`, `linux/arm64`.
 
 ```sh
-taf-abricate --help
-taf-abricate -- --help
-taf-abricate -- --version
-taf-abricate -- --list
+taf update
+taf install abricate 1.4.0-r1
 ```
 
-## Basic Usage
+## Data and Databases
 
-The default upstream command is `abricate`:
-
-```sh
-taf-abricate contigs.fa > abricate.tsv
-taf-abricate -- --db vfdb contigs.fa > vfdb.tsv
-taf-abricate -- --db card --minid 90 --mincov 80 contigs.fa > card.tsv
-taf-abricate -- --summary sample1.tsv sample2.tsv > summary.tsv
-```
-
-Because this is a command-mode TAFFISH tool, helper commands in the same image
-can be called explicitly:
-
-```sh
-taf-abricate abricate --list
-taf-abricate abricate-get_db --help
-taf-abricate blastn -version
-taf-abricate makeblastdb -version
-taf-abricate any2fasta -h
-```
-
-Use `taf-abricate -- ...` when passing option-leading arguments to the default
-`abricate` command. For helper executables, prefer the explicit command form
-shown above.
-
-## Inputs
-
-ABRicate screens assembled contigs, not raw reads. Inputs accepted by the
-upstream `any2fasta` conversion path include FASTA, GenBank, EMBL, and common
-compressed forms such as `.gz`, `.bz2`, and `.zip`. The `--fofn` option accepts
-a file of input filenames.
-
-Typical inputs:
-
-- assembled contig FASTA from a bacterial isolate or metagenome-assembled genome
-- gzipped contig FASTA
-- GenBank or EMBL records that can be converted by `any2fasta`
-- a file-of-filenames for batch screening
-
-## Outputs
-
-By default ABRicate writes a tab-separated report to stdout. Important columns
-include:
-
-- `#FILE`, `SEQUENCE`, `START`, `END`, `STRAND`
-- `GENE`, `COVERAGE`, `%COVERAGE`, `%IDENTITY`
-- `DATABASE`, `ACCESSION`, `PRODUCT`, `RESISTANCE`
-
-Use `--csv` for comma-separated output and `--summary` to combine one or more
-ABRicate reports into a gene presence/absence matrix.
-
-## Bundled Databases
+### Bundled Databases
 
 The image includes the database snapshot packaged with ABRicate `1.4.0` and
 runs `abricate --setupdb` at image build time so the bundled databases are
@@ -124,7 +50,8 @@ Common choices include:
 
 The default upstream database is `ncbi`.
 
-## Updating or Customizing Databases
+<details>
+<summary>Updating or Customizing Databases</summary>
 
 The bundled databases are useful for reproducible offline screening, but they
 are snapshots. For a production analysis, record both the ABRicate software
@@ -185,7 +112,142 @@ taf-abricate -- --setupdb --datadir "$PWD/my-db-root"
 taf-abricate -- --datadir "$PWD/my-db-root" --db tinyamr contigs.fa > tinyamr.tsv
 ```
 
-## Scope and Boundaries
+</details>
+
+## Quick Start
+
+Check the database entries visible to this installation.
+
+```sh
+taf-abricate-v1.4.0-r1 abricate --list
+```
+
+Read the status and any missing-resource notices in the terminal.
+
+## Usage
+
+### Basic Usage
+
+The default upstream command is `abricate`:
+
+```sh
+taf-abricate contigs.fa > abricate.tsv
+taf-abricate -- --db vfdb contigs.fa > vfdb.tsv
+taf-abricate -- --db card --minid 90 --mincov 80 contigs.fa > card.tsv
+taf-abricate -- --summary sample1.tsv sample2.tsv > summary.tsv
+```
+
+Because this is a command-mode TAFFISH tool, helper commands in the same image
+can be called explicitly:
+
+```sh
+taf-abricate abricate --list
+taf-abricate abricate-get_db --help
+taf-abricate blastn -version
+taf-abricate makeblastdb -version
+taf-abricate any2fasta -h
+```
+
+Use `taf-abricate -- ...` when passing option-leading arguments to the default
+`abricate` command. For helper executables, prefer the explicit command form
+shown above.
+
+### TAFFISH help
+
+```sh
+taf-abricate-v1.4.0-r1 --help
+```
+
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/abricate/1.4.0-r1/) for the original help and, where available, structured guides, parameters and command previews.
+
+## Inputs and Outputs
+
+### Inputs
+
+ABRicate screens assembled contigs, not raw reads. Inputs accepted by the
+upstream `any2fasta` conversion path include FASTA, GenBank, EMBL, and common
+compressed forms such as `.gz`, `.bz2`, and `.zip`. The `--fofn` option accepts
+a file of input filenames.
+
+Typical inputs:
+
+- assembled contig FASTA from a bacterial isolate or metagenome-assembled genome
+- gzipped contig FASTA
+- GenBank or EMBL records that can be converted by `any2fasta`
+- a file-of-filenames for batch screening
+
+### Outputs
+
+By default ABRicate writes a tab-separated report to stdout. Important columns
+include:
+
+- `#FILE`, `SEQUENCE`, `START`, `END`, `STRAND`
+- `GENE`, `COVERAGE`, `%COVERAGE`, `%IDENTITY`
+- `DATABASE`, `ACCESSION`, `PRODUCT`, `RESISTANCE`
+
+Use `--csv` for comma-separated output and `--summary` to combine one or more
+ABRicate reports into a gene presence/absence matrix.
+
+## Technical Details
+
+Release: [v1.4.0-r1](https://github.com/taffish/abricate/tree/v1.4.0-r1) · [Package manifest](https://github.com/taffish/abricate/blob/edf81d31bd6cb54f04e82fe0c951d5dda74fc98d/taffish.toml) · Image: `ghcr.io/taffish/abricate:1.4.0-r1`
+
+<details>
+<summary>Package overview</summary>
+
+`taf-abricate` packages ABRicate `1.4.0`, a command-line tool for screening
+assembled contigs against antimicrobial resistance, virulence, plasmid, metal
+resistance, and related gene databases using BLAST.
+
+This app provides the ABRicate runtime, its helper downloader, BLAST+, any2fasta,
+the required Perl modules, and the ABRicate bundled database snapshot from the
+packaged upstream release.
+
+</details>
+
+<details>
+<summary>Package Identity</summary>
+
+- name: `abricate`
+- command: `taf-abricate`
+- TAFFISH version: `1.4.0-r1`
+- kind: `tool`
+- container: `ghcr.io/taffish/abricate:1.4.0-r1`
+- native platforms: `linux/amd64`, `linux/arm64`
+- upstream: ABRicate `1.4.0`
+- upstream source: <https://github.com/tseemann/abricate>
+- upstream release: <https://github.com/tseemann/abricate/releases/tag/v1.4.0>
+- runtime install source: `bioconda::abricate=1.4.0`
+- BLAST runtime: `bioconda::blast=2.16.0`
+- upstream license: `GPL-2.0-only`
+
+BLAST is pinned to `2.16.0` because the newer Bioconda `blast=2.17.0` package
+is not currently published for `linux-aarch64`; ABRicate requires BLAST+ 2.7 or
+newer, so 2.16.0 keeps both native TAFFISH platforms available while satisfying
+the upstream runtime requirement.
+
+</details>
+
+<details>
+<summary>Installation notes and alternatives</summary>
+
+```sh
+taf install abricate
+```
+
+Then run:
+
+```sh
+taf-abricate --help
+taf-abricate -- --help
+taf-abricate -- --version
+taf-abricate -- --list
+```
+
+</details>
+
+<details>
+<summary>Scope and Boundaries</summary>
 
 This app supports the ABRicate command-line workflow:
 
@@ -208,7 +270,10 @@ proof that a sample lacks antimicrobial resistance, especially for mechanisms
 driven by point mutations, expression changes, incomplete assemblies, or
 database coverage.
 
-## Testing
+</details>
+
+<details>
+<summary>Testing</summary>
 
 The smoke test covers:
 
@@ -225,7 +290,13 @@ The smoke test covers:
 Smoke tests are offline and self-contained. They do not download production
 databases and do not validate sensitivity or specificity on clinical datasets.
 
+</details>
+
 ## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: GPL-2.0-only; bundled database snapshots retain their source database terms and citation requirements.
 
 The TAFFISH app packaging code and documentation are licensed as Apache-2.0.
 The upstream ABRicate software is GPL-2.0-only. Bundled database snapshots and
@@ -238,3 +309,7 @@ Upstream asks users to cite ABRicate itself and the database selected with
 - ABRicate: <https://github.com/tseemann/abricate>
 - upstream README citation section: <https://github.com/tseemann/abricate#citation>
 - Bioconda package record: <https://bioconda.github.io/recipes/abricate/README.html>
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
