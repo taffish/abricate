@@ -1,6 +1,12 @@
-FROM mambaorg/micromamba:1.5.10-bookworm-slim
+# ABRicate 2.2.0 runtime packaged from the upstream tag tarball.
+# The base index digest is pinned for both native platforms. The tag archive
+# SHA-256 is verified before extraction; review license and native metadata
+# after any tag or checksum change.
+FROM mambaorg/micromamba:1.5.10-bookworm-slim@sha256:e3797091302382ea841498bc93a7b0a50f7c1448333d5e946d2d1608d0c5f43d
 
-ARG ABRICATE_VERSION=1.4.0
+ARG ABRICATE_VERSION=2.2.0
+ARG ABRICATE_COMMIT=3ade9a53ac6534359a6d6e1272421eac55b11eeb
+ARG ABRICATE_TARBALL_SHA256=a9189275e143c64225ed0cb89b9eb271bed3a9a98d7b85cb92edab8cd8034e98
 ARG BLAST_VERSION=2.16.0
 ARG ANY2FASTA_VERSION=0.8.1
 ARG PERL_VERSION=5.32.1
@@ -34,56 +40,95 @@ RUN set -eux; \
 
 USER mambauser
 
+ENV MAMBA_REMOTE_READ_TIMEOUT=300 \
+    MAMBA_REMOTE_CONNECT_TIMEOUT=60 \
+    MAMBA_REMOTE_MAX_RETRIES=5 \
+    MAMBA_DOWNLOAD_THREADS=2
+
+# ABRicate 2.2.0 is not yet on Bioconda; install its documented runtime
+# dependencies from the same conda-forge and bioconda channels using the
+# pinned BLAST, any2fasta and Perl versions used by this package.
 RUN micromamba install -y -n base \
       -c conda-forge \
       -c bioconda \
-      "abricate=${ABRICATE_VERSION}" \
       "blast=${BLAST_VERSION}" \
       "any2fasta=${ANY2FASTA_VERSION}" \
       "perl=${PERL_VERSION}" \
+      "perl-bioperl-core>=1.7" \
+      "perl-path-tiny" \
+      "perl-list-moreutils" \
+      "perl-json" \
+      "perl-libwww-perl" \
  && micromamba clean -a -y
 
-ENV PATH=/opt/conda/bin:${PATH}
+ENV PATH=/opt/abricate/bin:/opt/conda/bin:${PATH}
 
 USER root
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+WORKDIR /tmp/build
+
 RUN set -eux; \
+    curl --retry 5 --retry-delay 2 --retry-all-errors -fsSL \
+      "https://codeload.github.com/tseemann/abricate/tar.gz/refs/tags/v${ABRICATE_VERSION}" \
+      -o /tmp/abricate.tar.gz; \
+    echo "${ABRICATE_TARBALL_SHA256}  /tmp/abricate.tar.gz" | sha256sum -c -; \
+    mkdir -p /opt/abricate; \
+    tar -xzf /tmp/abricate.tar.gz --strip-components=1 -C /opt/abricate \
+      "abricate-${ABRICATE_VERSION}/bin" \
+      "abricate-${ABRICATE_VERSION}/db" \
+      "abricate-${ABRICATE_VERSION}/LICENSE" \
+      "abricate-${ABRICATE_VERSION}/README.md" \
+      "abricate-${ABRICATE_VERSION}/environment.yml"; \
+    rm -f /tmp/abricate.tar.gz; \
+    chmod 0755 /opt/abricate/bin/abricate /opt/abricate/bin/abricate-get_db; \
     mkdir -p /opt/abricate/share/doc/abricate /opt/abricate/share/licenses/abricate /opt/abricate/share/testdata/tinyamr; \
+    cp /opt/abricate/LICENSE /opt/abricate/share/licenses/abricate/LICENSE; \
+    cp /opt/abricate/README.md /opt/abricate/share/doc/abricate/README.md; \
     { \
       printf "upstream_repo=https://github.com/tseemann/abricate\n"; \
       printf "upstream_tag=v%s\n" "${ABRICATE_VERSION}"; \
-      printf "runtime_package=bioconda::abricate=%s\n" "${ABRICATE_VERSION}"; \
+      printf "upstream_commit=%s\n" "${ABRICATE_COMMIT}"; \
+      printf "upstream_tarball=https://codeload.github.com/tseemann/abricate/tar.gz/refs/tags/v%s\n" "${ABRICATE_VERSION}"; \
+      printf "upstream_tarball_sha256=%s\n" "${ABRICATE_TARBALL_SHA256}"; \
+      printf "attempted_bioconda_package=bioconda::abricate=%s (not published at build time)\n" "${ABRICATE_VERSION}"; \
       printf "blast_package=bioconda::blast=%s\n" "${BLAST_VERSION}"; \
       printf "any2fasta_package=bioconda::any2fasta=%s\n" "${ANY2FASTA_VERSION}"; \
       printf "perl_package=conda-forge::perl=%s\n" "${PERL_VERSION}"; \
-      printf "note=BLAST %s is pinned because BLAST 2.17.0 is not currently published for linux-aarch64 on Bioconda.\n" "${BLAST_VERSION}"; \
-    } > /opt/abricate/share/doc/abricate/source.txt; \
-    if [ -f /opt/conda/share/licenses/abricate/LICENSE ]; then \
-      cp -a /opt/conda/share/licenses/abricate/LICENSE /opt/abricate/share/licenses/abricate/LICENSE; \
-    else \
-      printf "ABRicate is distributed as GPL-2.0-only. See https://github.com/tseemann/abricate\n" > /opt/abricate/share/licenses/abricate/LICENSE-note.txt; \
-    fi; \
-    if [ -d /opt/conda/db ]; then \
-      ln -s /opt/conda/db /opt/abricate/db; \
-    fi
+      printf "note=BLAST %s is pinned to the same tested crop as the previous package; ABRicate requires BLAST+ 2.7 or newer.\n" "${BLAST_VERSION}"; \
+    } > /opt/abricate/share/doc/abricate/source.txt
 
 RUN cat > /opt/abricate/share/testdata/tinyamr/sequences <<'EOF'
->tinyamr~~~tafA~~~TFA0001~~~beta_lactam TAF smoke beta-lactam marker
-ATGACCGTACGTTACGATCGATCGTACGATGCTAGCTAGGCTAACCGTATCGATGCTAGTCGATGCGTACCTGACTGATCGTACGATCGTAGCTAGCTAACGTTAGCTAGGACTACGATCGATGCCGTAGCTAGCATCGATCGTACGATGCTAGCTAGGCTAACCGTATCGATGCTAGTCGATGCGTACCTGACTGATCGTACGATCGTAGCTAGCTAACGTTAGCTAGGACTACGATCGATGCCGTAGCTAGCATCGATCGTACGATGCTAGCTAGGCTAACCGTATCGATGCTAGTCGATGCGTACCTGACTGATCGTACGATCGTAGCTAGCTAACGTTAGCTAGGACTACGATCGATGCCGTAGCTAGCATCGATCGTACGATGCTAGCTAGGCTAACCGTATCGATGCTAGTCGATGCGTACCTGACTGATCGTACGATCGTAGCTAGCTAACGTTAGCTAGGACTACGATCGATGCCGTAGCTAGC
+>tinyamr~~~tafA~~~TFA0001~~~beta_lactam TAF synthetic smoke marker
+ATGGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATTAA
 EOF
 
 RUN cat > /opt/abricate/share/testdata/tinyamr/query.fa <<'EOF'
 >taf_abricate_contig
-NNNNNNNNNNNNATGACCGTACGTTACGATCGATCGTACGATGCTAGCTAGGCTAACCGTATCGATGCTAGTCGATGCGTACCTGACTGATCGTACGATCGTAGCTAGCTAACGTTAGCTAGGACTACGATCGATGCCGTAGCTAGCATCGATCGTACGATGCTAGCTAGGCTAACCGTATCGATGCTAGTCGATGCGTACCTGACTGATCGTACGATCGTAGCTAGCTAACGTTAGCTAGGACTACGATCGATGCCGTAGCTAGCATCGATCGTACGATGCTAGCTAGGCTAACCGTATCGATGCTAGTCGATGCGTACCTGACTGATCGTACGATCGTAGCTAGCTAACGTTAGCTAGGACTACGATCGATGCCGTAGCTAGCATCGATCGTACGATGCTAGCTAGGCTAACCGTATCGATGCTAGTCGATGCGTACCTGACTGATCGTACGATCGTAGCTAGCTAACGTTAGCTAGGACTACGATCGATGCCGTAGCTAGCNNNNNNNNNNNN
+NNNNNNNNNNNNATGGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATGCTTGTGATGAATTTGGTCATATTAAACTGATGAATCCGCAGCGTAGCACCGTTTGGTATTAANNNNNNNNNNNN
+EOF
+
+RUN cat > /opt/abricate/share/testdata/tinyamr/metadata.json <<'EOF'
+{
+  "name": "tinyamr",
+  "fullname": "TAF synthetic test database",
+  "description": "Synthetic test fixture for smoke checks",
+  "url": "https://example.invalid/taf-tinyamr",
+  "citation": "TAF synthetic smoke fixture",
+  "license": "Synthetic test fixture",
+  "message": "",
+  "version": "1",
+  "date": "2026-12-30"
+}
 EOF
 
 RUN set -eux; \
-    micromamba list -n base | grep -E "abricate[[:space:]]+${ABRICATE_VERSION}[[:space:]]+" >/dev/null; \
     micromamba list -n base | grep -E "blast[[:space:]]+${BLAST_VERSION}[[:space:]]+" >/dev/null; \
+    micromamba list -n base | grep -E "any2fasta[[:space:]]+${ANY2FASTA_VERSION}[[:space:]]+" >/dev/null; \
     abricate --version 2>&1 | grep -Fx "abricate ${ABRICATE_VERSION}" >/dev/null; \
-    abricate --help 2>&1 | grep -F "Find and collate" >/dev/null; \
+    abricate --help 2>&1 | grep -F -- "--db-fasta" >/dev/null; \
+    abricate --help 2>&1 | grep -F "gffseq" >/dev/null; \
     abricate-get_db --help 2>&1 | grep -F "Download databases for abricate" >/dev/null; \
     abricate --check 2>&1 | grep -F "OK." >/dev/null; \
     perl -MBio::SeqIO -MBio::Seq -MJSON -MPath::Tiny -MList::MoreUtils -MFile::Fetch -MLWP::Protocol::https -e 'print q(perl-deps-ok)' | grep -F "perl-deps-ok" >/dev/null; \
@@ -95,23 +140,28 @@ RUN set -eux; \
     { any2fasta -h 2>&1 || true; } | grep -iF "any2fasta" >/dev/null; \
     gzip --version 2>&1 | grep -F "gzip" >/dev/null; \
     unzip -v 2>&1 | grep -F "UnZip" >/dev/null; \
-    bzip2 --version 2>&1 | grep -F "bzip2" >/dev/null
+    bzip2 --version 2>&1 | grep -F "bzip2" >/dev/null; \
+    for meta in /opt/abricate/db/*/metadata.json; do \
+      perl -MJSON -0777 -e 'decode_json(<>)' "$meta"; \
+    done; \
+    test "$(find /opt/abricate/db -mindepth 2 -maxdepth 2 -name metadata.json | wc -l)" -eq 14
 
 RUN set -eux; \
-    abricate --setupdb >/tmp/taf-abricate-setupdb.log 2>&1; \
+    abricate --setupdb > /tmp/taf-abricate-setupdb.log 2>&1; \
     abricate --list > /tmp/taf-abricate-list.tsv; \
-    grep -F "DATABASE" /tmp/taf-abricate-list.tsv >/dev/null; \
-    grep -E "^ncbi[[:space:]]" /tmp/taf-abricate-list.tsv >/dev/null; \
-    grep -E "^card[[:space:]]" /tmp/taf-abricate-list.tsv >/dev/null; \
-    grep -E "^resfinder[[:space:]]" /tmp/taf-abricate-list.tsv >/dev/null; \
-    grep -E "^vfdb[[:space:]]" /tmp/taf-abricate-list.tsv >/dev/null; \
+    test "$(wc -l < /tmp/taf-abricate-list.tsv)" -eq 15; \
+    for db in ncbi card resfinder vfdb virulencefinder cryptogenotyper argannot megares plasmidfinder ecoh ecoli_vf victors bacmet2 upec_expec_vf; do \
+      grep -E "^${db}[[:space:]]" /tmp/taf-abricate-list.tsv >/dev/null; \
+    done; \
+    test -s /opt/abricate/db/card/sequences.aa; \
+    test -s /opt/abricate/db/card/sequences.aa.pin; \
     rm -f /tmp/taf-abricate-setupdb.log /tmp/taf-abricate-list.tsv
 
 RUN set -eux; \
-    tmp=/tmp/taf-abricate-tiny; \
+    tmp=/tmp/taf-abricate-build-tiny; \
     rm -rf "${tmp}"; \
     mkdir -p "${tmp}/db/tinyamr"; \
-    cp /opt/abricate/share/testdata/tinyamr/sequences "${tmp}/db/tinyamr/sequences"; \
+    cp /opt/abricate/share/testdata/tinyamr/sequences /opt/abricate/share/testdata/tinyamr/metadata.json "${tmp}/db/tinyamr/"; \
     cp /opt/abricate/share/testdata/tinyamr/query.fa "${tmp}/query.fa"; \
     abricate --setupdb --datadir "${tmp}/db" > "${tmp}/setup.log" 2>&1; \
     abricate --datadir "${tmp}/db" --db tinyamr --minid 90 --mincov 90 "${tmp}/query.fa" > "${tmp}/out.tsv" 2> "${tmp}/run.log"; \
@@ -120,25 +170,18 @@ RUN set -eux; \
     grep -F "tafA" "${tmp}/out.tsv" >/dev/null; \
     grep -F "tinyamr" "${tmp}/out.tsv" >/dev/null; \
     grep -F "beta_lactam" "${tmp}/out.tsv" >/dev/null; \
-    abricate --summary "${tmp}/out.tsv" > "${tmp}/summary.tsv"; \
-    grep -F "NUM_FOUND" "${tmp}/summary.tsv" >/dev/null; \
-    grep -F "tafA" "${tmp}/summary.tsv" >/dev/null; \
-    rm -rf "${tmp}"
-
-RUN set -eux; \
-    tmp=/tmp/taf-abricate-fofn; \
-    rm -rf "${tmp}"; \
-    mkdir -p "${tmp}/db/tinyamr"; \
-    cp /opt/abricate/share/testdata/tinyamr/sequences "${tmp}/db/tinyamr/sequences"; \
-    cp /opt/abricate/share/testdata/tinyamr/query.fa "${tmp}/query.fa"; \
-    abricate --setupdb --datadir "${tmp}/db" > "${tmp}/setup.log" 2>&1; \
-    gzip -c "${tmp}/query.fa" > "${tmp}/query.fa.gz"; \
-    printf "%s\n" "${tmp}/query.fa.gz" > "${tmp}/fofn.txt"; \
-    abricate --datadir "${tmp}/db" --db tinyamr --fofn "${tmp}/fofn.txt" --csv --nopath > "${tmp}/out.csv" 2> "${tmp}/run.log"; \
-    test -s "${tmp}/out.csv"; \
-    head -n 1 "${tmp}/out.csv" | grep -F "#FILE,SEQUENCE,START" >/dev/null; \
-    grep -F "query.fa.gz" "${tmp}/out.csv" >/dev/null; \
-    grep -F "tafA" "${tmp}/out.csv" >/dev/null; \
+    grep -F "fullname: TAF synthetic test database" "${tmp}/run.log" >/dev/null; \
+    grep -F "If you use the results of this search, please cite:" "${tmp}/run.log" >/dev/null; \
+    abricate --datadir "${tmp}/db" --db tinyamr --quiet --outfmt gffseq "${tmp}/query.fa" > "${tmp}/out.gff3" 2>/dev/null; \
+    grep -F "##FASTA" "${tmp}/out.gff3" >/dev/null; \
+    abricate --datadir "${tmp}/db" --db tinyamr --quiet --outfmt fasta "${tmp}/query.fa" > "${tmp}/out.fa" 2>/dev/null; \
+    grep -E "^>tafA_" "${tmp}/out.fa" >/dev/null; \
+    cp /opt/abricate/share/testdata/tinyamr/sequences "${tmp}/custom.fa"; \
+    abricate --db-fasta "${tmp}/custom.fa" --quiet "${tmp}/query.fa" > "${tmp}/db-fasta.tsv" 2>/dev/null; \
+    grep -F "tafA" "${tmp}/db-fasta.tsv" >/dev/null; \
+    abricate --translated --datadir "${tmp}/db" --db tinyamr --minid 90 --mincov 90 "${tmp}/query.fa" > "${tmp}/trans.tsv" 2> "${tmp}/trans.log"; \
+    test -s "${tmp}/trans.tsv"; \
+    grep -F "tafA" "${tmp}/trans.tsv" >/dev/null; \
     rm -rf "${tmp}"
 
 RUN set -eux; \
