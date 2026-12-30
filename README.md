@@ -8,6 +8,10 @@ ABRicate summarizes database matches for assembled sequences in tabular reports.
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+**ABRicate 1.4.0** runs on Perl 5.32.1. The default command is `abricate`. The image also includes BLAST+ 2.16.0, `any2fasta` 0.8.1 and a fixed database snapshot.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
