@@ -1,10 +1,9 @@
-taf-abricate 2.2.0-r1
+taf-abricate 2.12.0-r1
 
 Purpose:
-  Command-line wrapper for ABRicate 2.2.0, which matches assembled
-  nucleotide sequences against bundled or user-provided reference databases
-  with BLAST+. The image includes BLAST+ 2.16.0, any2fasta 0.8.1, Perl
-  dependencies, and a prebuilt snapshot of 14 bundled databases.
+  Command-line wrapper for ABRicate 2.12.0, which matches assembled
+  nucleotide sequences against bundled or user-defined databases with BLAST+.
+  Image includes BLAST+ 2.16.0, any2fasta 0.8.1, Perl modules, and 25 databases.
 
 Usage:
   taf-abricate --help
@@ -16,6 +15,7 @@ Usage:
 Common workflows:
   taf-abricate abricate --list
   taf-abricate -- --db card --minid 90 --mincov 80 contigs.fa > card.tsv
+  taf-abricate -- --db serotypefinder contigs.fa > serotypefinder.tsv
   taf-abricate -- --outfmt json contigs.fa > abricate.json
   taf-abricate -- --outfmt gffseq contigs.fa > abricate.gff3
   taf-abricate -- --outfmt fasta contigs.fa > hits.fa
@@ -42,13 +42,17 @@ Summary mode:
   --summary accepts --outfmt tsv or csv.
 
 Databases:
-  Bundled: ncbi (default), card, resfinder, argannot, megares, ecoh,
+  Bundled (25): ncbi (default), card, resfinder, argannot, megares, ecoh,
   plasmidfinder, vfdb, ecoli_vf, victors, bacmet2, upec_expec_vf,
-  virulencefinder, cryptogenotyper.
-  Each bundled database includes metadata.json; ABRicate prints metadata
-  and a citation reminder to stderr. Use --quiet to suppress it.
-  --db-fasta FILE searches a temporary nucleotide or protein FASTA database
-  (auto-detected) and cannot be combined with --db.
+  virulencefinder, cryptogenotyper, serotypefinder, disinfinder, fimtyper,
+  ncbi_stress, ncbi_virulence, resfinderfg, mgedb, tadb, clever, bagel4,
+  isescan.
+  Protein databases (victors, bacmet2, clever, bagel4, isescan) use blastx;
+  nucleotide databases use blastn unless --translated is selected.
+  Each database includes metadata.json; ABRicate prints metadata and a citation
+  reminder to stderr; use --quiet to suppress it. Review terms in metadata.json
+  (e.g. CARD, mgedb AGPL-3.0, TADB academic/research) before redistribution.
+  --db-fasta FILE builds a temporary nucleotide/protein database; cannot use --db.
   --translated searches the protein index (.aa) built by --setupdb.
   Use --datadir DIR for custom or updated database directories and run
   --setupdb --datadir DIR once to build their indices.
@@ -64,14 +68,11 @@ Packaged commands:
   abricate. A leading -- ends wrapper option parsing.
 
 Inputs and boundaries:
-  Inputs are assembled nucleotide FASTA, GenBank, or EMBL records, optionally
-  gz or bz2 compressed; --fofn FILE reads input filenames from a text file.
-  Raw FASTQ reads and point-mutation interpretation are outside ABRicate scope.
+  Inputs are assembled nucleotide FASTA/GenBank/EMBL, optionally gz or bz2;
+  --fofn FILE reads filenames from text. Raw FASTQ and point mutations are outside scope.
   Reports go to stdout; metadata, progress, and errors go to stderr.
-  Database updates require network access and are never automatic.
-  Preserve original notices and the source terms recorded in each metadata.json
-  (for example CARD and VFDB). Native containers target linux/amd64 and
-  linux/arm64.
+  Database updates require network and are never automatic. Preserve original
+  notices and metadata.json terms. Containers target linux/amd64 and linux/arm64.
 Upstream help:
   taf-abricate abricate --help
   taf-abricate abricate-get_db --help

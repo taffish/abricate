@@ -1,12 +1,12 @@
-# ABRicate 2.2.0 runtime packaged from the upstream tag tarball.
+# ABRicate 2.12.0 runtime packaged from the upstream tag tarball.
 # The base index digest is pinned for both native platforms. The tag archive
 # SHA-256 is verified before extraction; review license and native metadata
 # after any tag or checksum change.
 FROM mambaorg/micromamba:1.5.10-bookworm-slim@sha256:e3797091302382ea841498bc93a7b0a50f7c1448333d5e946d2d1608d0c5f43d
 
-ARG ABRICATE_VERSION=2.2.0
-ARG ABRICATE_COMMIT=3ade9a53ac6534359a6d6e1272421eac55b11eeb
-ARG ABRICATE_TARBALL_SHA256=a9189275e143c64225ed0cb89b9eb271bed3a9a98d7b85cb92edab8cd8034e98
+ARG ABRICATE_VERSION=2.12.0
+ARG ABRICATE_COMMIT=9e8475c97b091ef6b0ebc6c76a94095c77c5df28
+ARG ABRICATE_TARBALL_SHA256=c9018fef6d4d81e24e73d5f6d514ea05710a7a0f0128a854a107071397d75f12
 ARG BLAST_VERSION=2.16.0
 ARG ANY2FASTA_VERSION=0.8.1
 ARG PERL_VERSION=5.32.1
@@ -45,9 +45,8 @@ ENV MAMBA_REMOTE_READ_TIMEOUT=300 \
     MAMBA_REMOTE_MAX_RETRIES=5 \
     MAMBA_DOWNLOAD_THREADS=2
 
-# ABRicate 2.2.0 is not yet on Bioconda; install its documented runtime
-# dependencies from the same conda-forge and bioconda channels using the
-# pinned BLAST, any2fasta and Perl versions used by this package.
+# Install the documented runtime dependencies from conda-forge and bioconda
+# using the pinned BLAST, any2fasta and Perl versions used by this package.
 RUN micromamba install -y -n base \
       -c conda-forge \
       -c bioconda \
@@ -92,7 +91,7 @@ RUN set -eux; \
       printf "upstream_commit=%s\n" "${ABRICATE_COMMIT}"; \
       printf "upstream_tarball=https://codeload.github.com/tseemann/abricate/tar.gz/refs/tags/v%s\n" "${ABRICATE_VERSION}"; \
       printf "upstream_tarball_sha256=%s\n" "${ABRICATE_TARBALL_SHA256}"; \
-      printf "attempted_bioconda_package=bioconda::abricate=%s (not published at build time)\n" "${ABRICATE_VERSION}"; \
+      printf "bioconda_package=bioconda::abricate=%s (available; image builds from the verified upstream tag tarball)\n" "${ABRICATE_VERSION}"; \
       printf "blast_package=bioconda::blast=%s\n" "${BLAST_VERSION}"; \
       printf "any2fasta_package=bioconda::any2fasta=%s\n" "${ANY2FASTA_VERSION}"; \
       printf "perl_package=conda-forge::perl=%s\n" "${PERL_VERSION}"; \
@@ -144,13 +143,13 @@ RUN set -eux; \
     for meta in /opt/abricate/db/*/metadata.json; do \
       perl -MJSON -0777 -e 'decode_json(<>)' "$meta"; \
     done; \
-    test "$(find /opt/abricate/db -mindepth 2 -maxdepth 2 -name metadata.json | wc -l)" -eq 14
+    test "$(find /opt/abricate/db -mindepth 2 -maxdepth 2 -name metadata.json | wc -l)" -eq 25
 
 RUN set -eux; \
     abricate --setupdb > /tmp/taf-abricate-setupdb.log 2>&1; \
     abricate --list > /tmp/taf-abricate-list.tsv; \
-    test "$(wc -l < /tmp/taf-abricate-list.tsv)" -eq 15; \
-    for db in ncbi card resfinder vfdb virulencefinder cryptogenotyper argannot megares plasmidfinder ecoh ecoli_vf victors bacmet2 upec_expec_vf; do \
+    test "$(wc -l < /tmp/taf-abricate-list.tsv)" -eq 26; \
+    for db in argannot bacmet2 bagel4 card clever cryptogenotyper disinfinder ecoh ecoli_vf fimtyper isescan megares mgedb ncbi ncbi_stress ncbi_virulence plasmidfinder resfinder resfinderfg serotypefinder tadb upec_expec_vf vfdb victors virulencefinder; do \
       grep -E "^${db}[[:space:]]" /tmp/taf-abricate-list.tsv >/dev/null; \
     done; \
     test -s /opt/abricate/db/card/sequences.aa; \
