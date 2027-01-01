@@ -4,7 +4,7 @@ ABRicate 2.12.0 matches assembled nucleotide sequences against reference gene da
 
 > If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-**TAFFISH Tool** · `abricate` · `2.12.0-r1` · [Upstream](https://github.com/tseemann/abricate) · [TAFFISH Hub](https://taffish.github.io/en/browse/)
+**TAFFISH Tool** · `abricate` · `2.12.0-r1` · [Upstream](https://github.com/tseemann/abricate) · [TAFFISH Hub](https://taffish.github.io/en/apps/abricate/2.12.0-r1/)
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
@@ -16,7 +16,7 @@ The image also ships `blastn`, `blastx`, `makeblastdb`, `blastdbcmd`, `any2fasta
 
 ## Installation
 
-This release is prepared for indexing on TAFFISH Hub. Once indexed, install it after updating TAFFISH. New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
 
 Container platforms: `linux/amd64`, `linux/arm64`. Docker, Podman, and Apptainer are supported on `linux/amd64`; Docker and Podman are supported on `linux/arm64`.
 
@@ -158,7 +158,7 @@ taf-abricate-v2.12.0-r1 any2fasta -h
 
 Use explicit command names for helper programs (`abricate`, `abricate-get_db`, `blastn`, `blastx`, `makeblastdb`, `blastdbcmd`, `any2fasta`) without a separator, for example `taf-abricate-v2.12.0-r1 abricate --list`. A leading `--` ends wrapper option parsing and forwards subsequent arguments to the default `abricate` command: `taf-abricate-v2.12.0-r1 -- --help` and `taf-abricate-v2.12.0-r1 -- --version` query the native program, while `taf-abricate-v2.12.0-r1 --help` and `taf-abricate-v2.12.0-r1 --version` query the TAFFISH wrapper. The explicit form `taf-abricate-v2.12.0-r1 abricate --help` also queries native help.
 
-See the [TAFFISH Hub entry](https://taffish.github.io/en/browse/) for structured parameters and previews once this release is indexed.
+See the [TAFFISH Hub entry](https://taffish.github.io/en/apps/abricate/2.12.0-r1/) for structured parameters and previews.
 
 ## Inputs and Outputs
 
